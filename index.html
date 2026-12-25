@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>متجر أبو نادي</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f4f4f4;margin:0;padding:15px}
+h1{text-align:center;color:#0a7d42;margin-bottom:0}
+input,button,select,textarea{width:100%;padding:11px;margin:5px 0;font-size:16px;border-radius:8px;border:1px solid #ccc;box-sizing:border-box}
+button{background:#0a7d42;color:#fff;border:none;cursor:pointer}
+button.red{background:#c62828}
+button.cat{width:auto;padding:9px 14px;background:#ddd;color:#222}
+button.cat.active{background:#0a7d42;color:#fff}
+.card{background:#fff;padding:14px;margin:10px 0;border-radius:10px;box-shadow:0 1px 4px #ccc}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.price{font-weight:bold;color:#0a7d42;font-size:18px}
+.emoji{font-size:42px;text-align:center}
+.small{color:#666;font-size:14px}
+.total{font-size:20px;font-weight:bold;text-align:center}
+</style>
+</head>
+<body>
+
+<h1>🥬 متجر أبو نادي</h1>
+<p style="text-align:center">خضار وفواكه وتموينيات</p>
+
+<div class="row" style="justify-content:center;flex-wrap:wrap">
+<button class="cat active" onclick="filterCat('الكل',this)">الكل</button>
+<button class="cat" onclick="filterCat('خضار',this)">🥬 خضار</button>
+<button class="cat" onclick="filterCat('فواكه',this)">🍎 فواكه</button>
+<button class="cat" onclick="filterCat('تموينيات',this)">🛒 تموينيات</button>
+</div>
+
+<div id="products"></div>
+
+<div class="card">
+<h3>🧺 السلة</h3>
+<div id="cart"></div>
+<p class="total">المجموع: <span id="subtotal">0</span> ₪</p>
+<input id="custName" placeholder="اسمك">
+<input id="custPhone" placeholder="رقم تلفونك">
+<select id="delivery" onchange="renderCart()">
+<option value="pickup">استلام من المحل - مجاني</option>
+<option value="shop">توصيل المحل - 10 ₪</option>
+<option value="external">توصيل خارجي - 20 ₪</option>
+</select>
+<input id="address" placeholder="العنوان (إذا فيه توصيل)">
+<textarea id="notes" placeholder="ملاحظات على الطلب"></textarea>
+<p class="total">المجموع مع التوصيل: <span id="grandTotal">0</span> ₪</p>
+<button onclick="sendOrder()">📲 إرسال الطلب واتساب</button>
+</div>
+
+<script>
+const WHATSAPP = '972597642132';
+const SHOP_FEE = 10;
+const EXTERNAL_FEE = 20;
+
+const products = [
+  {id:1, emoji:'🥔', name:'بطاطا', cat:'خضار', price:7, unit:'kg'},
+  {id:2, emoji:'🍅', name:'بندورة', cat:'خضار', price:13, unit:'kg'},
+  {id:3, emoji:'🥒', name:'خيار', cat:'خضار', price:8, unit:'kg'},
+  {id:4, emoji:'🧅', name:'بصل', cat:'خضار', price:7, unit:'kg'},
+  {id:5, emoji:'🍋', name:'ليمون', cat:'خضار', price:8, unit:'kg'},
+  {id:6, emoji:'🫑', name:'فلفل سلطان', cat:'خضار', price:16, unit:'kg'},
+  {id:7, emoji:'🎃', name:'قرع', cat:'خضار', price:9, unit:'kg'},
+  {id:8, emoji:'🧄', name:'شبرة ثوم', cat:'خضار', price:3, unit:'piece'},
+  {id:9, emoji:'🥑', name:'افوكادو', cat:'فواكه', price:10, unit:'kg'},
+  {id:10, emoji:'🍎', name:'تفاح', cat:'فواكه', price:10, unit:'kg'},
+  {id:11, emoji:'🍌', name:'موز', cat:'فواكه', price:10, unit:'kg'},
+  {id:12, emoji:'🥝', name:'كيوي', cat:'فواكه', price:11, unit:'kg'},
+  {id:13, emoji:'🍇', name:'عنب', cat:'فواكه', price:12, unit:'kg'},
+  {id:14, emoji:'🍊', name:'برتقال', cat:'فواكه', price:5, unit:'kg'},
+  {id:15, emoji:'🧂', name:'سكر', cat:'تموينيات', price:4, unit:'kg'},
+  {id:16, emoji:'🍚', name:'رز', cat:'تموينيات', price:7, unit:'kg'},
+  {id:17, emoji:'🫙', name:'زيت قلي', cat:'تموينيات', price:25, unit:'piece'}
+];
+
+let cart = [];
+let currentCat = 'الكل';
+
+function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmt(n){ return Number(n).toFixed(2).replace(/\.00$/,''); }
+
+function filterCat(cat,btn){
+  currentCat=cat;
+  document.querySelectorAll('.cat').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderProducts();
+}
+
+function renderProducts(){
+  let box=document.getElementById('products');
+  box.innerHTML='';
+  products.filter(p=>currentCat==='الكل'||p.cat===currentCat).forEach(p=>{
+    let div=document.createElement('div');
+    div.className='card';
+    let options = p.unit==='kg'
+      ? '<option value="kg">بالكيلو</option><option value="amount">بمبلغ ₪</option>'
+      : '<option value="piece">بالعدد</option>';
+    div.innerHTML =
+      '<div class="emoji">'+p.emoji+'</div>'+
+      '<div class="row"><b>'+esc(p.name)+'</b><span class="price">'+fmt(p.price)+' ₪ / '+(p.unit==='kg'?'كيلو':'حبة')+'</span></div>'+
+      '<div class="small">'+esc(p.cat)+'</div>'+
+      '<select id="mode-'+p.id+'">'+options+'</select>'+
+      '<input id="qty-'+p.id+'" type="number" step="any" placeholder="'+(p.unit==='kg'?'اكتب الكمية أو المبلغ':'اكتب العدد')+'">'+
+      '<button onclick="addToCart('+p.id+')">إضافة للسلة</button>';
+    box.appendChild(div);
+  });
+}
+
+function addToCart(id){
+  let p=products.find(x=>x.id===id);
+  let mode=document.getElementById('mode-'+id).value;
+  let qty=parseFloat(document.getElementById('qty-'+id).value);
+  if(!qty || qty<=0) return alert('اكتب الكمية أول');
+  let desc='', total=0;
+  if(mode==='kg'){ total=qty*p.price; desc=fmt(qty)+' كيلو × '+fmt(p.price)+' ₪'; }
+  if(mode==='amount'){ total=qty; desc='بـ '+fmt(qty)+' ₪ (تقريباً '+fmt(qty/p.price)+' كيلو)'; }
+  if(mode==='piece'){ total=qty*p.price; desc=fmt(qty)+' × '+fmt(p.price)+' ₪'; }
+  cart.push({name:p.name, desc:desc, total:total});
+  document.getElementById('qty-'+id).value='';
+  renderCart();
+  alert('انضاف '+p.name+' للسلة ✅');
+}
+
+function deliveryFee(){
+  let type=document.getElementById('delivery').value;
+  if(type==='pickup') return 0;
+  return type==='shop' ? SHOP_FEE : EXTERNAL_FEE;
+}
+function deliveryText(){
+  let type=document.getElementById('delivery').value;
+  if(type==='pickup') return 'استلام من المحل';
+  return type==='shop' ? 'توصيل المحل' : 'توصيل خارجي';
+}
+
+function renderCart(){
+  let box=document.getElementById('cart');
+  box.innerHTML='';
+  let subtotal=0;
+  cart.forEach((item,i)=>{
+    subtotal+=item.total;
+    let div=document.createElement('div');
+    div.className='row';
+    div.innerHTML='<span><b>'+esc(item.name)+'</b><br><span class="small">'+esc(item.desc)+'</span></span><span>'+fmt(item.total)+' ₪</span>';
+    let btn=document.createElement('button');
+    btn.textContent='حذف'; btn.className='red'; btn.style.width='auto';
+    btn.onclick=()=>{ cart.splice(i,1); renderCart(); };
+    div.appendChild(btn);
+    box.appendChild(div);
+  });
+  if(!cart.length) box.innerHTML='<p class="small">السلة فاضية</p>';
+  document.getElementById('subtotal').textContent=fmt(subtotal);
+  document.getElementById('grandTotal').textContent=fmt(subtotal+deliveryFee());
+}
+
+function sendOrder(){
+  if(!cart.length) return alert('السلة فاضية');
+  let name=document.getElementById('custName').value.trim();
+  if(!name) return alert('اكتب اسمك');
+  let subtotal=cart.reduce((s,i)=>s+i.total,0);
+  let fee=deliveryFee();
+  let lines=['طلب جديد من متجر أبو نادي','الاسم: '+name];
+  let phone=document.getElementById('custPhone').value.trim();
+  if(phone) lines.push('التلفون: '+phone);
+  lines.push('---');
+  cart.forEach(i=>lines.push(i.name+' - '+i.desc+' = '+fmt(i.total)+' ₪'));
+  lines.push('---');
+  lines.push('المجموع: '+fmt(subtotal)+' ₪');
+  lines.push(deliveryText()+': '+fmt(fee)+' ₪');
+  let address=document.getElementById('address').value.trim();
+  if(address) lines.push('العنوان: '+address);
+  lines.push('المجموع النهائي: '+fmt(subtotal+fee)+' ₪');
+  let notes=document.getElementById('notes').value.trim();
+  if(notes) lines.push('ملاحظات: '+notes);
+  window.location.href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(lines.join('\n'));
+}
+
+renderProducts();
+renderCart();
+</script>
+</body>
+</html>

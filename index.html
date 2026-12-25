@@ -79,7 +79,7 @@ fetch('https://docs.google.com/spreadsheets/d/1-IDM4Ygo9SaRqLaEuLLPlQxcLk2P0cOYL
  t.trim().split('\n').slice(1).forEach((line,i)=>{
   let c=line.split(',');
   if(!c[0]) return;
-  products.push({id:100+i,emoji:'🍊',name:c[0].trim(),cat:c[2].trim(),price:Number(c[1]),unit:c[3].includes('كيلو')?'kg':'piece'});
+  products.push({id:100+i,emoji:(c[4]||'🍊'),name:c[0].trim(),cat:c[2].trim(),price:Number(c[1]),unit:c[3].includes('كيلو')?'kg':'piece'});
  });
  renderProducts();
 });
